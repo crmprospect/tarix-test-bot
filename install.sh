@@ -1,0 +1,75 @@
+#!/usr/bin/env bash
+# Tarix test bot — serverga o‘rnatish (Ubuntu 22.04 / 24.04, Oracle Cloud, istalgan VPS).
+# Ishlatish:  curl -fsSL https://raw.githubusercontent.com/crmprospect/tarix-test-bot/main/install.sh | bash
+set -euo pipefail
+
+REPO="${REPO:-https://github.com/crmprospect/tarix-test-bot.git}"
+DIR="${DIR:-$HOME/tarix-test-bot}"
+say() { printf '\n\033[1;34m==> %s\033[0m\n' "$*"; }
+SUDO=""; [ "$(id -u)" -ne 0 ] && SUDO="sudo"
+
+say "1/6. Tizim paketlari"
+$SUDO apt-get update -y -qq
+$SUDO apt-get install -y -qq git curl ca-certificates >/dev/null
+
+say "2/6. Docker"
+if ! command -v docker >/dev/null 2>&1; then
+  curl -fsSL https://get.docker.com | $SUDO sh
+fi
+$SUDO systemctl enable --now docker >/dev/null 2>&1 || true
+DOCKER="$SUDO docker"
+
+say "3/6. Xotira (RAM kichik bo‘lsa swap qo‘shiladi)"
+MEM_MB=$(awk '/MemTotal/ {print int($2/1024)}' /proc/meminfo)
+if [ "$MEM_MB" -lt 3000 ] && ! swapon --show | grep -q .; then
+  $SUDO fallocate -l 3G /swapfile || $SUDO dd if=/dev/zero of=/swapfile bs=1M count=3072
+  $SUDO chmod 600 /swapfile && $SUDO mkswap /swapfile >/dev/null && $SUDO swapon /swapfile
+  grep -q '/swapfile' /etc/fstab || echo '/swapfile none swap sw 0 0' | $SUDO tee -a /etc/fstab >/dev/null
+  echo "Swap 3 GB qo‘shildi (RAM: ${MEM_MB} MB)."
+else
+  echo "RAM: ${MEM_MB} MB — yetarli."
+fi
+
+say "4/6. Bot kodi"
+if [ -d "$DIR/.git" ]; then
+  git -C "$DIR" pull --ff-only
+else
+  git clone "$REPO" "$DIR"
+fi
+cd "$DIR"
+mkdir -p data/inbox
+$SUDO chown -R 1000:1000 data
+
+say "5/6. Sozlamalar (.env)"
+if [ ! -f .env ]; then
+  cp .env.example .env
+  echo "Kalitlar faqat shu serverdagi .env fayliga yoziladi va hech qayerga yuborilmaydi."
+  echo "(Yozayotganingiz ekranda ko‘rinmaydi — bu normal. Joylashtirib Enter bosing.)"
+  read -r -s -p "BOT_TOKEN (BotFather bergan token): " BT < /dev/tty; echo
+  read -r -s -p "ANTHROPIC_API_KEY (Claude API kaliti): " AK < /dev/tty; echo
+  read -r -p "ADMIN_IDS (Telegram ID ingiz; bir nechta bo‘lsa vergul bilan): " AI < /dev/tty
+  esc() { printf '%s' "$1" | sed -e 's/[\/&|]/\\&/g'; }
+  sed -i "s|^BOT_TOKEN=.*|BOT_TOKEN=$(esc "$BT")|" .env
+  sed -i "s|^ANTHROPIC_API_KEY=.*|ANTHROPIC_API_KEY=$(esc "$AK")|" .env
+  sed -i "s|^ADMIN_IDS=.*|ADMIN_IDS=$(esc "$AI")|" .env
+  chmod 600 .env
+  unset BT AK
+else
+  echo ".env allaqachon bor — o‘zgartirilmadi (tahrirlash: nano $DIR/.env)."
+fi
+
+say "6/6. Ishga tushirish (birinchi marta 5–15 daqiqa)"
+$DOCKER compose up -d --build
+sleep 8
+$DOCKER compose ps
+echo
+$DOCKER compose logs --tail 20 bot || true
+
+cat <<MSG
+
+✅ Tayyor! Telegramda botingizga /start yozing.
+   Loglar:          cd $DIR && sudo docker compose logs -f --tail 50
+   Yangilash:       cd $DIR && ./update.sh
+   Qayta ishga tushirish: cd $DIR && sudo docker compose restart
+   Sozlamalar:      nano $DIR/.env   (keyin: sudo docker compose up -d)
+MSG

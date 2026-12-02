@@ -1,0 +1,13 @@
+services:
+  bot:
+    build: .
+    container_name: tarix-test-bot
+    env_file: .env
+    environment:
+      - DATA_DIR=/app/data
+    volumes:
+      - ./data:/app/data          # baza, darsliklar, testlar, zaxira nusxalar — DOIMIY DISK
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
