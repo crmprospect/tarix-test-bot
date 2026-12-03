@@ -89,6 +89,8 @@ async def scheduler(app: App, bot: Bot):
 
 
 def build_dispatcher(app: App, bot: Bot) -> Dispatcher:
+    from bot import safe
+    safe.install()
     dp = Dispatcher(storage=MemoryStorage())
     dp["app"] = app
     guard = AdminOnly(app.cfg.admin_ids, app.cfg.contact)
