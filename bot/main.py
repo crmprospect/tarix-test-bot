@@ -126,6 +126,7 @@ async def main():
     app = App(cfg, db, llm)
     bot = Bot(cfg.bot_token, default=DefaultBotProperties(parse_mode="HTML"))
     dp = build_dispatcher(app, bot)
+    await bot.delete_webhook(drop_pending_updates=False)    # eski bot webhook qoldirgan bo‘lsa
     await bot.set_my_commands([BotCommand(command=c, description=d) for c, d in COMMANDS])
     await recovery.announce(app, bot)
     app.spawn(scheduler(app, bot))

@@ -6,7 +6,7 @@ services:
     environment:
       - DATA_DIR=/app/data
     volumes:
-      - ./data:/app/data          # baza, darsliklar, testlar, zaxira nusxalar — DOIMIY DISK
+      - ./data:/app/data:Z        # baza, darsliklar, testlar, zaxira nusxalar — DOIMIY DISK
     restart: unless-stopped
     logging:
       driver: json-file
