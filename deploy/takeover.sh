@@ -80,7 +80,9 @@ done
 
 say "3/4. Tarix test boti o‘rnatilmoqda"
 export BOT_TOKEN="$TG" OPENAI_API_KEY="$OA" ADMIN_IDS="$AD" LLM_PROVIDER=openai
-curl -fsSL https://raw.githubusercontent.com/crmprospect/tarix-test-bot/main/install.sh | bash
+command -v git >/dev/null 2>&1 || { $SUDO dnf install -y -q git 2>/dev/null || $SUDO apt-get install -y -qq git; }
+[ -d "$OURDIR/.git" ] && git -C "$OURDIR" pull -q --ff-only || git clone -q https://github.com/crmprospect/tarix-test-bot.git "$OURDIR"
+bash "$OURDIR/install.sh"
 unset BOT_TOKEN OPENAI_API_KEY TG OA
 
 say "4/4. Tayyor"
