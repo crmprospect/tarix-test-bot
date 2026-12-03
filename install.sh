@@ -46,11 +46,19 @@ if [ ! -f .env ]; then
   echo "Kalitlar faqat shu serverdagi .env fayliga yoziladi va hech qayerga yuborilmaydi."
   echo "(Yozayotganingiz ekranda ko‘rinmaydi — bu normal. Joylashtirib Enter bosing.)"
   read -r -s -p "BOT_TOKEN (BotFather bergan token): " BT < /dev/tty; echo
-  read -r -s -p "ANTHROPIC_API_KEY (Claude API kaliti): " AK < /dev/tty; echo
-  read -r -p "ADMIN_IDS (Telegram ID ingiz; bir nechta bo‘lsa vergul bilan): " AI < /dev/tty
+  echo "Qaysi AI ishlatiladi?  1) Claude (Anthropic)   2) OpenAI (ChatGPT)"
+  read -r -p "Raqamni yozing [1/2]: " PR < /dev/tty
   esc() { printf '%s' "$1" | sed -e 's/[\/&|]/\\&/g'; }
+  if [ "${PR:-1}" = "2" ]; then
+    read -r -s -p "OPENAI_API_KEY (platform.openai.com -> API keys): " AK < /dev/tty; echo
+    sed -i "s|^LLM_PROVIDER=.*|LLM_PROVIDER=openai|" .env
+    sed -i "s|^OPENAI_API_KEY=.*|OPENAI_API_KEY=$(esc "$AK")|" .env
+  else
+    read -r -s -p "ANTHROPIC_API_KEY (Claude API kaliti): " AK < /dev/tty; echo
+    sed -i "s|^ANTHROPIC_API_KEY=.*|ANTHROPIC_API_KEY=$(esc "$AK")|" .env
+  fi
+  read -r -p "ADMIN_IDS (Telegram ID ingiz; bir nechta bo‘lsa vergul bilan): " AI < /dev/tty
   sed -i "s|^BOT_TOKEN=.*|BOT_TOKEN=$(esc "$BT")|" .env
-  sed -i "s|^ANTHROPIC_API_KEY=.*|ANTHROPIC_API_KEY=$(esc "$AK")|" .env
   sed -i "s|^ADMIN_IDS=.*|ADMIN_IDS=$(esc "$AI")|" .env
   chmod 600 .env
   unset BT AK
