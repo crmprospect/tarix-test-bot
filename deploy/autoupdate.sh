@@ -24,6 +24,13 @@ if ! git merge -q --ff-only origin/main >>"$LOG" 2>&1; then
   notify "❌ Bot yangilanmadi: serverdagi kod GitHub bilan mos emas (git). Texnik tafsilot: data/autoupdate.log"
   exit 1
 fi
+CHANGED=$(git diff --name-only "$LOCAL" "$REMOTE")
+if ! echo "$CHANGED" | grep -qvE '(\.md$|^tests/|^deploy/)'; then
+  echo "$(date -Is) faqat hujjat/test/deploy o‘zgardi — bot qayta ishga tushirilmadi" >> "$LOG"
+  notify "ℹ️ GitHub dagi o‘zgarish serverga olindi (${REMOTE:0:7}). Faqat hujjat/test fayllari — bot qayta ishga tushirilmadi.
+$MSG"
+  exit 0
+fi
 if ! sudo docker compose up -d --build >>"$LOG" 2>&1; then
   notify "❌ Bot yangilanmadi: Docker yig‘ishda xato. Eski versiya ishlashda davom etadi. Tafsilot: data/autoupdate.log"
   exit 1
