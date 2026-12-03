@@ -7,7 +7,7 @@ C="${OCI_TENANCY:?Bu skript Oracle Cloud Shell ichida ishlatiladi}"
 KEY="$HOME/.ssh/tarixbot"
 say() { printf '\n\033[1;34m==> %s\033[0m\n' "$*"; }
 
-[ -f "$KEY" ] || ssh-keygen -q -t ed25519 -N "" -f "$KEY"
+[ -f "$KEY" ] || ssh-keygen -q -t rsa -b 4096 -N "" -f "$KEY"
 
 ID=$(oci compute instance list -c "$C" --display-name "$NAME" --lifecycle-state RUNNING --query 'data[0].id' --raw-output 2>/dev/null || true)
 if [ -z "$ID" ] || [ "$ID" = "null" ]; then
