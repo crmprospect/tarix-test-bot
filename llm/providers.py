@@ -48,9 +48,18 @@ class OpenAIProvider(Provider):
         sys = system + ("\n\n" + context if context else "")
         sys += ("\n\nJavobni faqat JSON obyekt ko‘rinishida qaytaring. JSON sxemasi:\n"
                 + json.dumps(schema, ensure_ascii=False))
-        r = await self.client.chat.completions.create(
-            model=model, response_format={"type": "json_object"}, max_completion_tokens=max_tokens,
-            messages=[{"role": "system", "content": sys}, {"role": "user", "content": user}])
+        msgs = [{"role": "system", "content": sys}, {"role": "user", "content": user}]
+        try:
+            r = await self.client.chat.completions.create(
+                model=model, max_completion_tokens=max_tokens, messages=msgs,
+                response_format={"type": "json_schema",
+                                 "json_schema": {"name": tool_name, "schema": schema, "strict": False}})
+        except Exception as e:      # eski modellar json_schema ni qo‘llamasa
+            if "response_format" not in str(e) and "json_schema" not in str(e):
+                raise
+            r = await self.client.chat.completions.create(
+                model=model, max_completion_tokens=max_tokens, messages=msgs,
+                response_format={"type": "json_object"})
         txt = r.choices[0].message.content or "{}"
         u = r.usage
         cached = getattr(getattr(u, "prompt_tokens_details", None), "cached_tokens", 0) or 0

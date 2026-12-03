@@ -244,6 +244,7 @@ async def show_topics(msg: Message, app: App, tb_id: int, edit=False):
         rows.append([("▶️ Faktlarni ajratish", f"facts_ask:{tb_id}")])
     if tb["status"] == "pending":
         rows = [[("✅ Tasdiqlash", f"tconf:{tb_id}")], [("✏️ Tahrirlash", f"tedit:{tb_id}")],
+                [("🔄 Mavzularni qayta aniqlash", f"tredo:{tb_id}")],
                 [("🗑 Bu darslikni o‘chirish", f"tdel:{tb_id}")]]
     else:
         rows += [[("✏️ Mavzu nomini tuzatish", f"tedit:{tb_id}")]]
@@ -313,6 +314,23 @@ async def topic_edit_text(m: Message, state: FSMContext, app: App):
         await m.answer("Tushunilmadi:\n" + "\n".join(e(x) for x in errs[:10]) + "\n\n" + EDIT_HELP)
     if done:
         await show_topics(m, app, tb_id)
+
+
+@router.callback_query(F.data.startswith("tredo:"))
+async def tb_redetect(c: CallbackQuery, app: App):
+    tb_id = int(c.data[6:])
+    tb = app.db.textbook(tb_id)
+    if not tb or tb["status"] != "pending":
+        await c.answer("Faqat tasdiqlanmagan darslik uchun", show_alert=True)
+        return
+    await c.answer()
+    await c.message.edit_text("⏳ Mavzular qaytadan aniqlanmoqda…")
+    try:
+        await service.redetect(app.db, app.llm, tb_id)
+    except (BudgetExceeded, LLMUnavailable) as ex:
+        await c.message.edit_text(f"⚠️ {e(ex)}")
+        return
+    await show_topics(c.message, app, tb_id, edit=True)
 
 
 @router.callback_query(F.data.startswith("tdel:"))

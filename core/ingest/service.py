@@ -64,13 +64,29 @@ async def import_pdf(db, llm, pdf: Path, grade: int, subject: str, year: int, pr
     topics, conf = detect_topics(pages)
     if conf != "yuqori" and llm is not None:
         try:
+            from core.ingest.topics import confident
             ai = await detect_topics_ai(llm, pages)
-            if len(ai) > len(topics):
+            log.info("mavzular: qoidalar %d ta, AI %d ta", len(topics), len(ai))
+            if ai and (confident(ai, len(pages)) or len(ai) > len(topics)):
                 topics = ai
         except Exception as e:
             log.warning("AI mavzu ajratish ishlamadi: %s", e)
     save_topics(db, tb_id, topics)
     return tb_id
+
+
+async def redetect(db, llm, tb_id: int) -> int:
+    """Tasdiqlanmagan darslik mavzularini qaytadan aniqlash (saqlangan sahifa matnidan)."""
+    pages = pages_of(db, tb_id)
+    topics, conf = detect_topics(pages)
+    if conf != "yuqori" and llm is not None:
+        from core.ingest.topics import confident
+        ai = await detect_topics_ai(llm, pages)
+        log.info("qayta aniqlash: qoidalar %d ta, AI %d ta", len(topics), len(ai))
+        if ai and (confident(ai, len(pages)) or len(ai) > len(topics)):
+            topics = ai
+    save_topics(db, tb_id, topics)
+    return len(topics)
 
 
 def pages_of(db, tb_id) -> list[str]:
