@@ -27,6 +27,16 @@ async def main():
     except Exception as e:
         ok = False
         print(f"❌ AI ({cfg.llm_provider}, {cfg.gen_model}): {e}")
+    if cfg.facts_model != cfg.gen_model:
+        try:
+            await llm.json("tekshiruv", system="Test.", user="Javob: {\"ok\": true} qaytaring (JSON).",
+                           tool_name="save", schema={"type": "object", "properties": {"ok": {"type": "boolean"}},
+                                                     "required": ["ok"]}, max_tokens=2000,
+                           model=cfg.facts_model, effort=cfg.facts_effort)
+            print(f"✅ Faktlar modeli ({cfg.facts_model}): ishlayapti")
+        except Exception as e:
+            ok = False
+            print(f"❌ Faktlar modeli ({cfg.facts_model}): {e}")
     raise SystemExit(0 if ok else 1)
 
 

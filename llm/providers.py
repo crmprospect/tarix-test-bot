@@ -13,7 +13,7 @@ class AnthropicProvider(Provider):
         self.client = anthropic.AsyncAnthropic(api_key=api_key, max_retries=0, timeout=600)
         self.default_model = default_model
 
-    async def json_call(self, *, model, system, context, user, tool_name, schema, max_tokens):
+    async def json_call(self, *, model, system, context, user, tool_name, schema, max_tokens, effort=""):
         sys_blocks = [{"type": "text", "text": system, "cache_control": {"type": "ephemeral"}}]
         if context:
             sys_blocks.append({"type": "text", "text": context, "cache_control": {"type": "ephemeral"}})
@@ -44,21 +44,22 @@ class OpenAIProvider(Provider):
         self.client = openai.AsyncOpenAI(api_key=api_key, max_retries=0, timeout=600)
         self.default_model = default_model
 
-    async def json_call(self, *, model, system, context, user, tool_name, schema, max_tokens):
+    async def json_call(self, *, model, system, context, user, tool_name, schema, max_tokens, effort=""):
         sys = system + ("\n\n" + context if context else "")
         sys += ("\n\nJavobni faqat JSON obyekt ko‘rinishida qaytaring. JSON sxemasi:\n"
                 + json.dumps(schema, ensure_ascii=False))
         msgs = [{"role": "system", "content": sys}, {"role": "user", "content": user}]
+        extra = {"reasoning_effort": effort} if effort and re.match(r"^(gpt-5|o\d)", model) else {}
         try:
             r = await self.client.chat.completions.create(
-                model=model, max_completion_tokens=max_tokens, messages=msgs,
+                model=model, max_completion_tokens=max_tokens, messages=msgs, **extra,
                 response_format={"type": "json_schema",
                                  "json_schema": {"name": tool_name, "schema": schema, "strict": False}})
         except Exception as e:      # eski modellar json_schema ni qo‘llamasa
             if "response_format" not in str(e) and "json_schema" not in str(e):
                 raise
             r = await self.client.chat.completions.create(
-                model=model, max_completion_tokens=max_tokens, messages=msgs,
+                model=model, max_completion_tokens=max_tokens, messages=msgs, **extra,
                 response_format={"type": "json_object"})
         txt = r.choices[0].message.content or "{}"
         u = r.usage
@@ -81,7 +82,7 @@ class MockProvider(Provider):
         self.calls: list[dict] = []
         self.default_model = "mock"
 
-    async def json_call(self, *, model, system, context, user, tool_name, schema, max_tokens):
+    async def json_call(self, *, model, system, context, user, tool_name, schema, max_tokens, effort=""):
         self.calls.append({"tool": tool_name, "user": user, "system": system, "context": context})
         res = self.handler(tool_name, system, user, context)
         if isinstance(res, Exception):

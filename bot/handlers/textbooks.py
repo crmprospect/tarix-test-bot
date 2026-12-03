@@ -378,7 +378,7 @@ async def ask_facts(msg: Message, app: App, tb_id: int):
     tin, tout = service.facts_cost_tokens(app.db, tb_id)
     if tin == 0:
         return
-    est = app.llm.estimate(tin, tout)
+    est = app.llm.estimate(tin, tout, app.cfg.facts_model)
     sd, _ = app.llm.spent()
     bd, _ = app.llm.budgets()
     note = ""
@@ -409,7 +409,7 @@ async def build_facts_job(app: App, bot: Bot, chat_id: int, tb_id: int, job_id: 
 async def _build_facts_job(app: App, bot: Bot, chat_id: int, tb_id: int, job_id: int | None = None):
     tb = app.db.textbook(tb_id)
     tin, tout = service.facts_cost_tokens(app.db, tb_id)
-    est = app.llm.estimate(tin, tout)
+    est = app.llm.estimate(tin, tout, app.cfg.facts_model)
     job_id = job_id or app.job_start("facts", chat_id, {"tb_id": tb_id})
     msg = await bot.send_message(chat_id, f"⏳ {e(tb_name(tb))}: faktlar bazasi tuzilmoqda. Taxminiy narx: ${est:.2f}.")
 

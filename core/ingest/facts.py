@@ -91,7 +91,7 @@ async def extract_facts(llm, pages: list[str], topic: dict, subject_line: str) -
                 "Yuqoridagi mavzu matnidan faktlarni ajrating.")
         data = await llm.json("faktlarni ajratish", system=SYSTEM,
                               context="MAVZU MATNI ([[pN]] — PDF sahifa raqami):\n\n" + marked,
-                              user=user, tool_name="save_facts", schema=FACTS_SCHEMA, max_tokens=12000)
+                              user=user, tool_name="save_facts", schema=FACTS_SCHEMA, max_tokens=16000, model=llm.cfg.facts_model, effort=llm.cfg.facts_effort)
         ok, r = verify_facts(data.get("facts", []), marked, pages)
         all_ok += [f for f in ok if not any(text_similarity(f["content"], g["content"]) > 0.93 for g in all_ok)]
         rej += r

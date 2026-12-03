@@ -43,6 +43,8 @@ class Config:
     anthropic_key: str = ""
     gen_model: str = ""
     verify_model: str = ""
+    facts_model: str = ""
+    facts_effort: str = ""
     embedding_provider: str = "none"
     embedding_model: str = ""
     sim_reject: float = 0.90
@@ -80,6 +82,8 @@ def load(env_file: Path | None = None, require: bool = True) -> Config:
     gm, vm = DEFAULT_MODELS.get(c.llm_provider, ("", ""))
     c.gen_model = os.getenv("GEN_MODEL", "").strip() or gm
     c.verify_model = os.getenv("VERIFY_MODEL", "").strip() or vm
+    c.facts_model = os.getenv("FACTS_MODEL", "").strip() or c.gen_model
+    c.facts_effort = os.getenv("FACTS_REASONING_EFFORT", "").strip().lower()
     c.embedding_provider = os.getenv("EMBEDDING_PROVIDER", "none").strip().lower() or "none"
     c.embedding_model = os.getenv("EMBEDDING_MODEL", "").strip() or "text-embedding-3-small"
     c.sim_reject = _f("SIMILARITY_REJECT", 0.90)
@@ -98,6 +102,8 @@ def load(env_file: Path | None = None, require: bool = True) -> Config:
         "cache_read_factor": _f("PRICE_CACHE_READ_FACTOR", 0.1),
         "cache_write_factor": _f("PRICE_CACHE_WRITE_FACTOR", 1.25),
     }
+    if os.getenv("PRICE_FACTS_INPUT_PER_MTOK"):
+        c.prices[c.facts_model] = (_f("PRICE_FACTS_INPUT_PER_MTOK", 0.25), _f("PRICE_FACTS_OUTPUT_PER_MTOK", 2.0))
     if os.getenv("DATA_DIR"):
         c.data_dir = Path(os.getenv("DATA_DIR"))
     if require:

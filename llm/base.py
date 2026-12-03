@@ -28,7 +28,7 @@ class Provider:
     name = "base"
 
     async def json_call(self, *, model: str, system: str, context: str | None, user: str,
-                        tool_name: str, schema: dict, max_tokens: int) -> tuple[dict, Usage]:
+                        tool_name: str, schema: dict, max_tokens: int, effort: str = "") -> tuple[dict, Usage]:
         raise NotImplementedError
 
     async def embed(self, texts: list[str], model: str) -> tuple[list[list[float]], Usage]:
@@ -89,17 +89,19 @@ class LLM:
 
     # ---------------- chaqiruvlar
     async def json(self, purpose: str, *, system: str, user: str, tool_name: str, schema: dict,
-                   context: str | None = None, verify: bool = False, max_tokens: int = 8000) -> dict:
+                   context: str | None = None, verify: bool = False, max_tokens: int = 8000,
+                   model: str | None = None, effort: str = "") -> dict:
         self.check_budget()
         prov = self.fallback if (self.use_fallback and self.fallback) else self.provider
-        model = self.cfg.verify_model if verify else self.cfg.gen_model
+        model = model or (self.cfg.verify_model if verify else self.cfg.gen_model)
         if prov is self.fallback and prov is not None:
             model = getattr(prov, "default_model", model)
         last = None
         for attempt in range(3):
             try:
                 data, usage = await prov.json_call(model=model, system=system, context=context, user=user,
-                                                   tool_name=tool_name, schema=schema, max_tokens=max_tokens)
+                                                   tool_name=tool_name, schema=schema, max_tokens=max_tokens,
+                                                   effort=effort)
                 c = self.cost(model, usage)
                 self.db.log_usage(prov.name, model, purpose, usage.input_tokens + usage.cache_read + usage.cache_write,
                                   usage.output_tokens, c)

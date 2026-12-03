@@ -193,7 +193,7 @@ async def detect_topics_ai(llm, pages: list[str]) -> list[dict]:
             "olmang. Mavzular ketma-ket va sahifalari o‘sib boradi.\n\n"
             + "\n".join(heads) + ("\n\nMUNDARIJA:\n" + "\n\n".join(toc[:3]) if toc else ""))
     data = await llm.json("mavzularni ajratish", system="Siz darslik tuzilishini aniqlovchi yordamchisiz.",
-                          user=user, tool_name="save_topics", schema=TOPICS_SCHEMA, max_tokens=16000)
+                          user=user, tool_name="save_topics", schema=TOPICS_SCHEMA, max_tokens=16000, model=llm.cfg.facts_model, effort=llm.cfg.facts_effort)
     raw = data.get("topics")
     if not isinstance(raw, list):
         raw = next((v for v in data.values() if isinstance(v, list)), []) if isinstance(data, dict) else []
