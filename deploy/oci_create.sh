@@ -30,7 +30,8 @@ if [ -z "$ID" ] || [ "$ID" = "null" ]; then
           --boot-volume-size-in-gbs 50 --wait-for-state RUNNING --query 'data.id' --raw-output 2>/tmp/oci_err); then
       break
     fi
-    ID=""; cat /tmp/oci_err | tail -5
+    ID=""; grep -h '"message"\|"code"' /tmp/oci_err || tail -3 /tmp/oci_err
+    echo "60 soniya kutib, kichikroq variant sinab ko‘riladi…"; sleep 60
   done
   [ -n "$ID" ] || { echo "Server yaratilmadi (Oracle da bo‘sh joy yo‘q bo‘lishi mumkin). Keyinroq qayta urinib ko‘ring."; exit 1; }
 fi
