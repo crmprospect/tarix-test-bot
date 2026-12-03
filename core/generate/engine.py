@@ -195,13 +195,31 @@ class Builder:
                 + "\n\nDARSLIKDAN TEGISHLI SAHIFALAR:\n" + self._excerpt(all_f)
                 + (f"\n\nQuyidagi savollarga o‘xshash savol tuzmang:\n{avoid}" if avoid else ""))
         data = await self.llm.json("savol tuzish", system=GEN_SYSTEM, context=self._pool_context(), user=user,
-                                   tool_name="save_questions", schema=GEN_SCHEMA, max_tokens=12000)
+                                   tool_name="save_questions", schema=GEN_SCHEMA, max_tokens=16000,
+                                   effort=getattr(self.cfg, "gen_effort", ""))
+        raw_list = data.get("questions")
+        if not isinstance(raw_list, list):
+            raw_list = next((v for v in data.values() if isinstance(v, list)), []) if isinstance(data, dict) else []
         out = {}
-        for raw in data.get("questions", []):
+        want = [s.idx for s, _ in batch]
+        for raw in raw_list:
             try:
-                out[int(raw.get("slot"))] = raw
-            except (TypeError, ValueError):
+                k = int(raw.get("slot"))
+            except (TypeError, ValueError, AttributeError):
                 continue
+            if k in want:
+                out[k] = raw
+        # model o‘rin raqamini boshqacha yozsa (1..5) — tartib bo‘yicha moslash
+        if not out and len(raw_list) == len(batch):
+            out = {s.idx: r for (s, _), r in zip(batch, raw_list) if isinstance(r, dict)}
+        else:
+            for (s, _), r in zip(batch, raw_list):
+                if s.idx not in out and isinstance(r, dict) and r.get("type") == s.type and r not in out.values():
+                    try:
+                        if int(r.get("slot")) not in want:
+                            out[s.idx] = r
+                    except (TypeError, ValueError):
+                        out[s.idx] = r
         return out
 
     # ---------------------------------------------------------------- tekshiruv
@@ -236,12 +254,19 @@ class Builder:
         return q, ""
 
     async def _process(self, batch: list[tuple[Slot, list[int]]]):
+        from llm.base import BudgetExceeded, LLMUnavailable
         try:
             raws = await self._generate(batch)
-        except Exception as e:
-            from llm.base import BudgetExceeded, LLMUnavailable
-            if isinstance(e, (BudgetExceeded, LLMUnavailable)):
+            self.ai_failures = 0
+        except BudgetExceeded:
+            raise
+        except LLMUnavailable as e:
+            self.ai_failures = getattr(self, "ai_failures", 0) + 1
+            log.warning("to‘plam tuzilmadi (%d-marta ketma-ket): %s", self.ai_failures, e)
+            if self.ai_failures >= 3:
                 raise
+            raws = {}
+        except Exception as e:
             log.warning("generatsiya xato: %s", e)
             raws = {}
         cands = []
@@ -279,10 +304,14 @@ class Builder:
             excerpt = self._excerpt([f for _, fids, _ in ok for f in fids], limit_pages=16)
             try:
                 verdicts = await fact_check.verify_batch(self.llm, items, excerpt)
-            except Exception as e:
-                from llm.base import BudgetExceeded, LLMUnavailable
-                if isinstance(e, (BudgetExceeded, LLMUnavailable)):
+            except BudgetExceeded:
+                raise
+            except LLMUnavailable as e:
+                self.ai_failures = getattr(self, "ai_failures", 0) + 1
+                if self.ai_failures >= 3:
                     raise
+                verdicts = {i: "tekshiruvchi javob bermadi (AI xizmati band)" for i, _ in items}
+            except Exception:
                 verdicts = {i: "tekshiruvchi xato berdi" for i, _ in items}
             for slot, fids, q in ok:
                 why = verdicts.get(slot.idx, "tekshiruvchi javob bermadi")
@@ -348,7 +377,7 @@ class Builder:
         """Bir vaqtda bir nechta to‘plam (har biri ≤5 savol) parallel tuziladi va tekshiriladi."""
         import asyncio
         import os
-        par = max(1, int(os.getenv("GEN_CONCURRENCY", "4") or 4))
+        par = max(1, int(os.getenv("GEN_CONCURRENCY", "3") or 3))
         while not self.cancelled:
             pending = [s for s in slots if s.question is None and s.attempts < self.cfg.max_retries]
             if not pending:
@@ -379,7 +408,10 @@ class Builder:
             async def run_one(b):
                 await self._process(b)
                 await self._report()
-            await asyncio.gather(*(run_one(b) for b in batches))
+            res = await asyncio.gather(*(run_one(b) for b in batches), return_exceptions=True)
+            errs = [r for r in res if isinstance(r, BaseException)]
+            if errs:
+                raise errs[0]
 
     async def run(self) -> dict:
         self.slots = flatten(self.spec, self.difficulty)

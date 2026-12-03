@@ -353,3 +353,40 @@ async def export_db(m: Message, app: App):
                        f"Serverda: <code>data/backups/{z.name}</code>")
         return
     await m.answer_document(FSInputFile(z), caption="🗄 Baza nusxasi")
+
+
+# ================================================================== /holat
+@router.message(Command("holat"))
+async def status_cmd(m: Message, app: App):
+    import re as _re
+    lines = ["🩺 <b>Bot holati</b>"]
+    jobs = app.db.q("SELECT * FROM jobs ORDER BY id DESC LIMIT 5")
+    names = {"generate": "test tuzish", "facts": "faktlarni ajratish"}
+    st = {"running": "⏳ ishlayapti", "done": "✅ tugadi", "failed": "❌ to‘xtadi", "interrupted": "⏸ to‘xtatilgan",
+          "cancelled": "🚫 bekor qilindi"}
+    if app.gen_lock.locked():
+        lines.append("Hozir test tuzilyapti.")
+    lines.append("\n<b>Oxirgi ishlar:</b>")
+    for j in jobs:
+        p = json.loads(j["params_json"] or "{}")
+        what = p.get("title") or (tb_name(app.db.textbook(p["tb_id"])) if p.get("tb_id") and app.db.textbook(p["tb_id"]) else "")
+        t = (j["created_at"] or "")[11:16]
+        lines.append(f"• {t} UTC — {names.get(j['kind'], j['kind'])}: {e(what)[:50]} — {st.get(j['state'], j['state'])}")
+    sd, sm = app.llm.spent()
+    lines.append(f"\nBugungi sarf: ${sd:.2f}")
+    logf = app.cfg.data_dir / "bot.log"
+    errs = []
+    try:
+        for ln in logf.read_text(encoding="utf-8", errors="ignore").splitlines()[-400:]:
+            if " WARNING " in ln or " ERROR " in ln:
+                mm = _re.match(r"\S+ (\d\d:\d\d):\d\d\S* (WARNING|ERROR) (\S+): (.*)", ln)
+                if mm:
+                    errs.append(f"{mm.group(1)} {mm.group(4)[:110]}")
+    except Exception:
+        pass
+    if errs:
+        lines.append("\n<b>Oxirgi ogohlantirishlar (UTC):</b>")
+        lines += [f"• {e(x)}" for x in errs[-6:]]
+    else:
+        lines.append("\nOgohlantirish yo‘q.")
+    await m.answer("\n".join(lines)[:4000])

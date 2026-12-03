@@ -97,7 +97,7 @@ class LLM:
         if prov is self.fallback and prov is not None:
             model = getattr(prov, "default_model", model)
         last = None
-        for attempt in range(3):
+        for attempt in range(5):
             try:
                 data, usage = await prov.json_call(model=model, system=system, context=context, user=user,
                                                    tool_name=tool_name, schema=schema, max_tokens=max_tokens,
@@ -110,10 +110,11 @@ class LLM:
                 raise
             except Exception as e:      # tarmoq / 5xx / 429
                 last = e
-                log.warning("AI chaqiruvi xato (%s, urinish %d): %s", purpose, attempt + 1, type(e).__name__)
-                if _is_fatal(e):
+                log.warning("AI chaqiruvi xato (%s, urinish %d): %s: %s", purpose, attempt + 1, type(e).__name__,
+                            str(e)[:160])
+                if _is_fatal(e) or attempt == 4:
                     break
-                await self._sleep(2 * (3 ** attempt))      # 2, 6, 18 soniya
+                await self._sleep(_wait_for(e, attempt))
         raise LLMUnavailable(_human_error(last))
 
     async def embed(self, texts: list[str]) -> list[list[float]] | None:
@@ -130,6 +131,18 @@ class LLM:
                 log.warning("Embedding xato: %s", type(e).__name__)
                 await self._sleep(2 * (3 ** attempt))
         return None     # embedding bo‘lmasa, matn o‘xshashligi ishlatiladi
+
+
+def _wait_for(e: Exception, attempt: int) -> float:
+    """429 da provayder aytgan vaqt (yoki 20, 40, 60 s), boshqa xatolarda 3, 9, 27 s."""
+    s = (type(e).__name__ + " " + str(e)).lower()
+    try:
+        ra = float(getattr(getattr(e, "response", None), "headers", {}).get("retry-after", 0) or 0)
+    except Exception:
+        ra = 0
+    if "ratelimit" in s or "429" in s or "rate limit" in s:
+        return min(90, max(ra, 20 * (attempt + 1)))
+    return min(60, 3 * (3 ** attempt))
 
 
 def _is_fatal(e: Exception) -> bool:

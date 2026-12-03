@@ -17,7 +17,7 @@ HELP = """<b>Qisqa yo‘riqnoma</b>
 4. Test avval <b>qoralama</b> bo‘lib keladi: har savolni ✅ qoldirish, 🔁 almashtirish yoki ✏️ tahrirlash mumkin. <b>Hammasini tasdiqlash</b> — yakuniy Word va PDF + javoblar kaliti.
 5. <b>/variant</b> — tayyor testning aralash nusxasi yoki butunlay yangi varianti.
 
-Boshqa buyruqlar: /darsliklar, /mavzular, /andoza (Milliy sertifikat andozasi), /tarix, /statistika, /tekshirish, /xarajat, /sozlamalar, /eksport_baza, /myid.
+Boshqa buyruqlar: /darsliklar, /mavzular, /andoza (Milliy sertifikat andozasi), /tarix, /statistika, /tekshirish, /xarajat, /sozlamalar, /holat (hozir nima bo‘lyapti, xatolar), /eksport_baza, /myid.
 
 <b>Qat’iy qoidalar</b>: savollar faqat shu darslik matnidan; har bir fakt darslikdagi iqtibos bilan tekshiriladi; bir fakt testlarda takrorlanmaydi; har savolni alohida AI-tekshiruvchi javobsiz yechib ko‘radi."""
 

@@ -25,7 +25,7 @@ COMMANDS = [("start", "Bosh menyu"), ("test", "Test tuzish"), ("blok", "4 tadan 
             ("variant", "Tayyor testning varianti"), ("andoza", "Milliy sertifikat andozasi"),
             ("tarix", "Tuzilgan testlar"), ("statistika", "Faktlar va savollar hisobi"),
             ("tekshirish", "Qayta ko‘riladigan savollar"), ("xarajat", "API sarfi"), ("sozlamalar", "Sozlamalar"),
-            ("eksport_baza", "Bazani yuklab olish"), ("yordam", "Yo‘riqnoma"), ("myid", "Telegram ID")]
+            ("holat", "Bot holati va xatolar"), ("eksport_baza", "Bazani yuklab olish"), ("yordam", "Yo‘riqnoma"), ("myid", "Telegram ID")]
 
 
 class Redact(logging.Filter):

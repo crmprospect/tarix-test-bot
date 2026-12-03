@@ -45,6 +45,7 @@ class Config:
     verify_model: str = ""
     facts_model: str = ""
     facts_effort: str = ""
+    gen_effort: str = ""
     embedding_provider: str = "none"
     embedding_model: str = ""
     sim_reject: float = 0.90
@@ -84,6 +85,7 @@ def load(env_file: Path | None = None, require: bool = True) -> Config:
     c.verify_model = os.getenv("VERIFY_MODEL", "").strip() or vm
     c.facts_model = os.getenv("FACTS_MODEL", "").strip() or c.gen_model
     c.facts_effort = os.getenv("FACTS_REASONING_EFFORT", "").strip().lower()
+    c.gen_effort = os.getenv("GEN_REASONING_EFFORT", "low").strip().lower()
     c.embedding_provider = os.getenv("EMBEDDING_PROVIDER", "none").strip().lower() or "none"
     c.embedding_model = os.getenv("EMBEDDING_MODEL", "").strip() or "text-embedding-3-small"
     c.sim_reject = _f("SIMILARITY_REJECT", 0.90)

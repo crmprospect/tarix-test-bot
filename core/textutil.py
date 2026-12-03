@@ -145,7 +145,9 @@ sabab sababi sabablari natija natijasi natijalari oqibati oqibatlari tarixiy sha
 yil yilda yili asr asrda birinchi ikkinchi uchinchi chap o'ng kirish parcha parchada manba manbada hujjat hujjatda
 mazkur keltirilgan ma'lumot ma'lumotlar ma'lumotni band bandlar raqamlangan variant variantlar mavzular hammasi
 avval keyin oldin so'ng dastlab ilk oxirgi soha qism qismlariga qismiga to'plam ro'yxat ro'yxatdan tanlang yozing
-eslang izoh izohi tasdiq tasdiqlovchi muhim asosiy umumiy""".split())
+eslang izoh izohi tasdiq tasdiqlovchi muhim asosiy umumiy chapdagi o'ngdagi ustun ustundagi jadvaldagi
+quyidagilardan berilganlardan berilgan quyida tavsiflangan moslang moslashtiring xronologik tartibda tartibini
+ketma ketligini fikr fikrlardan to'g'risi noto'g'risi ikkinchisi birinchisi""".split())
 
 
 class BookVocab:

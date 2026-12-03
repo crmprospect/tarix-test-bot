@@ -50,22 +50,29 @@ class OpenAIProvider(Provider):
                 + json.dumps(schema, ensure_ascii=False))
         msgs = [{"role": "system", "content": sys}, {"role": "user", "content": user}]
         extra = {"reasoning_effort": effort} if effort and re.match(r"^(gpt-5|o\d)", model) else {}
+        fmt = {"type": "json_schema", "json_schema": {"name": tool_name, "schema": schema, "strict": False}}
         try:
-            r = await self.client.chat.completions.create(
-                model=model, max_completion_tokens=max_tokens, messages=msgs, **extra,
-                response_format={"type": "json_schema",
-                                 "json_schema": {"name": tool_name, "schema": schema, "strict": False}})
+            txt, usage = await self._stream(model, msgs, max_tokens, extra, fmt)
         except Exception as e:      # eski modellar json_schema ni qo‘llamasa
             if "response_format" not in str(e) and "json_schema" not in str(e):
                 raise
-            r = await self.client.chat.completions.create(
-                model=model, max_completion_tokens=max_tokens, messages=msgs, **extra,
-                response_format={"type": "json_object"})
-        txt = r.choices[0].message.content or "{}"
-        u = r.usage
-        cached = getattr(getattr(u, "prompt_tokens_details", None), "cached_tokens", 0) or 0
-        usage = Usage((u.prompt_tokens or 0) - cached, u.completion_tokens or 0, cached, 0)
-        return json.loads(txt), usage
+            txt, usage = await self._stream(model, msgs, max_tokens, extra, {"type": "json_object"})
+        return json.loads(strip_code_fence(txt) or "{}"), usage
+
+    async def _stream(self, model, msgs, max_tokens, extra, fmt):
+        """Oqim (stream) rejimi: uzoq javoblarda shlyuz vaqti tugashi (504) bo‘lmaydi."""
+        stream = await self.client.chat.completions.create(
+            model=model, max_completion_tokens=max_tokens, messages=msgs, response_format=fmt,
+            stream=True, stream_options={"include_usage": True}, **extra)
+        parts, u = [], None
+        async for ch in stream:
+            if ch.choices and ch.choices[0].delta and ch.choices[0].delta.content:
+                parts.append(ch.choices[0].delta.content)
+            if getattr(ch, "usage", None):
+                u = ch.usage
+        cached = getattr(getattr(u, "prompt_tokens_details", None), "cached_tokens", 0) or 0 if u else 0
+        usage = Usage(((u.prompt_tokens or 0) - cached) if u else 0, (u.completion_tokens or 0) if u else 0, cached, 0)
+        return "".join(parts), usage
 
     async def embed(self, texts, model):
         r = await self.client.embeddings.create(model=model, input=texts)
