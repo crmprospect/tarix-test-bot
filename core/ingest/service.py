@@ -141,25 +141,45 @@ def confirm(db, tb_id: int) -> dict | None:
     return res
 
 
-async def build_facts(db, llm, tb_id: int, progress=None) -> dict:
-    """Faktlari hali ajratilmagan mavzular uchun faktlar. Qayta ishga tushsa, qolgan joyidan davom etadi."""
+async def build_facts(db, llm, tb_id: int, progress=None, concurrency: int | None = None) -> dict:
+    """Faktlari hali ajratilmagan mavzular uchun faktlar (bir vaqtda bir nechta mavzu).
+    Qayta ishga tushsa, qolgan joyidan davom etadi."""
+    import asyncio
+    import os
     tb = db.textbook(tb_id)
     pages = pages_of(db, tb_id)
     todo = [r for r in db.topics(tb_id) if not r["facts_done"]]
     total = len(db.topics(tb_id))
-    rejected_total = 0
-    for k, t in enumerate(todo, 1):
-        if progress:
-            await progress(t, k, len(todo))
-        facts, rej = await extract_facts(llm, pages, dict(t), subject_line(tb))
-        rejected_total += rej
-        with db.lock:
-            db.conn.execute("DELETE FROM facts WHERE topic_id=? AND status='active'", (t["id"],))
-            db.conn.executemany(
-                "INSERT INTO facts(topic_id,kind,sphere,content,quote,page_no,status,created_at) VALUES(?,?,?,?,?,?, 'active', ?)",
-                [(t["id"], f["kind"], f["sphere"], f["content"], f["quote"], f["page_no"], now()) for f in facts])
-            db.conn.execute("UPDATE topics SET facts_done=1 WHERE id=?", (t["id"],))
-            db.conn.commit()
+    conc = concurrency or int(os.getenv("FACTS_CONCURRENCY", "5") or 5)
+    sem = asyncio.Semaphore(max(1, conc))
+    state = {"done": 0, "rejected": 0}
+    errors = []
+
+    async def one(t):
+        async with sem:
+            if errors:
+                return
+            try:
+                facts, rej = await extract_facts(llm, pages, dict(t), subject_line(tb))
+            except Exception as e:
+                errors.append(e)
+                return
+            with db.lock:
+                db.conn.execute("DELETE FROM facts WHERE topic_id=? AND status='active'", (t["id"],))
+                db.conn.executemany(
+                    "INSERT INTO facts(topic_id,kind,sphere,content,quote,page_no,status,created_at) VALUES(?,?,?,?,?,?, 'active', ?)",
+                    [(t["id"], f["kind"], f["sphere"], f["content"], f["quote"], f["page_no"], now()) for f in facts])
+                db.conn.execute("UPDATE topics SET facts_done=1 WHERE id=?", (t["id"],))
+                db.conn.commit()
+            state["done"] += 1
+            state["rejected"] += rej
+            if progress:
+                await progress(t, state["done"], len(todo))
+
+    await asyncio.gather(*(one(t) for t in todo))
+    if errors:
+        raise errors[0]
+    rejected_total = state["rejected"]
     db.x("UPDATE textbooks SET status='ready' WHERE id=?", (tb_id,))
     nf = db.val("SELECT COUNT(*) FROM facts f JOIN topics t ON t.id=f.topic_id WHERE t.textbook_id=? "
                 "AND t.status='active' AND f.status='active'", (tb_id,), 0)

@@ -415,8 +415,8 @@ async def _build_facts_job(app: App, bot: Bot, chat_id: int, tb_id: int, job_id:
 
     async def prog(t, k, n):
         try:
-            await msg.edit_text(f"⏳ {e(tb_name(tb))}: faktlar ajratilmoqda — {k}/{n} mavzu\n"
-                                f"Hozir: {t['number']}. {e(t['title'])}")
+            await msg.edit_text(f"⏳ {e(tb_name(tb))}: faktlar ajratilmoqda — {k}/{n} mavzu tayyor\n"
+                                f"Oxirgisi: {t['number']}. {e(t['title'])}")
         except Exception:
             pass
     try:
