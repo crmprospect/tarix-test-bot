@@ -240,11 +240,13 @@ def topics_text(app: App, tb_id: int) -> str:
 async def show_topics(msg: Message, app: App, tb_id: int, edit=False):
     tb = app.db.textbook(tb_id)
     rows = []
+    if tb["status"] == "confirmed":
+        rows.append([("▶️ Faktlarni ajratish", f"facts_ask:{tb_id}")])
     if tb["status"] == "pending":
         rows = [[("✅ Tasdiqlash", f"tconf:{tb_id}")], [("✏️ Tahrirlash", f"tedit:{tb_id}")],
                 [("🗑 Bu darslikni o‘chirish", f"tdel:{tb_id}")]]
     else:
-        rows = [[("✏️ Mavzu nomini tuzatish", f"tedit:{tb_id}")]]
+        rows += [[("✏️ Mavzu nomini tuzatish", f"tedit:{tb_id}")]]
     fn = msg.edit_text if edit else msg.answer
     await fn(topics_text(app, tb_id), reply_markup=kb(rows))
 
@@ -349,10 +351,44 @@ async def tb_confirm(c: CallbackQuery, app: App, bot: Bot):
             f"• yangi: {len(res['new'])}\n• olib tashlangan: {len(res['removed'])} (arxivlandi)\n"
             f"• qayta ko‘rish kerak bo‘lgan savollar: {res['needs_review']} — /tekshirish")
     await c.answer("Tasdiqlandi")
-    app.spawn(build_facts_job(app, bot, c.message.chat.id, tb_id))
+    await ask_facts(c.message, app, tb_id)
+
+
+async def ask_facts(msg: Message, app: App, tb_id: int):
+    """Faktlarni ajratishdan oldin narxni aytib, ruxsat so‘rash."""
+    tb = app.db.textbook(tb_id)
+    tin, tout = service.facts_cost_tokens(app.db, tb_id)
+    if tin == 0:
+        return
+    est = app.llm.estimate(tin, tout)
+    sd, _ = app.llm.spent()
+    bd, _ = app.llm.budgets()
+    note = ""
+    if sd + est > bd:
+        note = (f"\n\n⚠️ Bugungi limitdan qolgani ${max(0, bd - sd):.2f}. Limit tugasa ish to‘xtaydi va ertaga "
+                "«Davom ettirish» bilan qolgan joyidan davom etadi (yoki /sozlamalar da limitni oshiring).")
+    await msg.answer(f"📘 {e(tb_name(tb))}: mavzular tasdiqlandi.\n\nEndi har bir mavzudan faktlar ajratiladi "
+                     f"(bir martalik ish). Taxminiy narx: <b>${est:.2f}</b>. Boshlaymi?{note}",
+                     reply_markup=kb([[(f"▶️ Boshlash (~${est:.2f})", f"facts_go:{tb_id}")],
+                                      [("⏸ Keyinroq", "facts_later")]]))
+
+
+@router.callback_query(F.data == "facts_later")
+async def facts_later(c: CallbackQuery):
+    await c.message.edit_text("Yaxshi. Keyin /darsliklar → shu darslik → «▶️ Faktlarni ajratish» orqali boshlaysiz.")
+    await c.answer()
 
 
 async def build_facts_job(app: App, bot: Bot, chat_id: int, tb_id: int, job_id: int | None = None):
+    running = app.__dict__.setdefault("facts_running", set())
+    running.add(tb_id)
+    try:
+        await _build_facts_job(app, bot, chat_id, tb_id, job_id)
+    finally:
+        running.discard(tb_id)
+
+
+async def _build_facts_job(app: App, bot: Bot, chat_id: int, tb_id: int, job_id: int | None = None):
     tb = app.db.textbook(tb_id)
     tin, tout = service.facts_cost_tokens(app.db, tb_id)
     est = app.llm.estimate(tin, tout)
@@ -384,8 +420,19 @@ async def build_facts_job(app: App, bot: Bot, chat_id: int, tb_id: int, job_id: 
                         f"Darslikda topilmagan (rad etilgan) faktlar: {rep['rejected']}.\n\nEndi /test yoki /blok.")
 
 
+@router.callback_query(F.data.startswith("facts_ask:"))
+async def facts_ask(c: CallbackQuery, app: App):
+    await c.answer()
+    await ask_facts(c.message, app, int(c.data[10:]))
+
+
 @router.callback_query(F.data.startswith("facts_go:"))
 async def facts_go(c: CallbackQuery, app: App, bot: Bot):
+    tb_id = int(c.data[9:])
+    running = app.__dict__.setdefault("facts_running", set())
+    if tb_id in running:
+        await c.answer("Bu darslik faktlari allaqachon ajratilmoqda", show_alert=True)
+        return
     await c.answer()
     await c.message.edit_reply_markup(reply_markup=None)
     app.spawn(build_facts_job(app, bot, c.message.chat.id, int(c.data[9:])))
@@ -399,7 +446,7 @@ async def list_textbooks(m: Message, app: App):
     if not tbs:
         await m.answer("Hali darslik yo‘q. /yuklash")
         return
-    st = {"pending": "⏳ mavzular tasdiqlanmagan", "confirmed": "⚙️ faktlar ajratilmoqda", "ready": "✅ tayyor"}
+    st = {"pending": "⏳ mavzular tasdiqlanmagan", "confirmed": "⚙️ faktlar ajratilmagan yoki ajratilmoqda", "ready": "✅ tayyor"}
     lines = []
     for tb in tbs:
         nt = len(app.db.topics(tb["id"]))
