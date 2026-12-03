@@ -127,3 +127,7 @@ db/         database.py (SQLite sxemasi)
 tests/      pytest — AI soxta provayder bilan, pulsiz
 ```
 Testlar: `pip install -r requirements-dev.txt && python -m pytest -q`
+
+## 7. Telefondan o‘zgartirish (bulutli sessiya)
+
+Claude ilovasi → **Code** → `crmprospect/tarix-test-bot` → o‘zgarishni so‘zlab bering. Tayyor bo‘lgach `main` ga yuboriladi (yoki PR ni GitHub da «Merge» qilasiz). Server har 3 daqiqada GitHub ni tekshiradi, botni o‘zi yangilaydi va Telegramga «✅ Bot yangilandi» deb yozadi (`deploy/autoupdate.sh`). Faqat hujjat yoki test o‘zgarsa, bot qayta ishga tushirilmaydi.
