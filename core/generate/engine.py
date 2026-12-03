@@ -345,13 +345,17 @@ class Builder:
                 pass
 
     async def fill(self, slots: list[Slot]):
+        """Bir vaqtda bir nechta to‘plam (har biri ≤5 savol) parallel tuziladi va tekshiriladi."""
+        import asyncio
+        import os
+        par = max(1, int(os.getenv("GEN_CONCURRENCY", "4") or 4))
         while not self.cancelled:
             pending = [s for s in slots if s.question is None and s.attempts < self.cfg.max_retries]
             if not pending:
                 break
-            batch = []
+            batches, batch = [], []
             for s in pending:
-                if len(batch) >= BATCH:
+                if len(batches) >= par:
                     break
                 fids = self.plan(s)
                 if fids is None:
@@ -360,11 +364,22 @@ class Builder:
                     continue
                 self.in_test |= set(fids)
                 batch.append((s, fids))
-            if not batch:
+                if len(batch) >= BATCH:
+                    batches.append(batch)
+                    batch = []
+            if batch and len(batches) < par:
+                batches.append(batch)
+            elif batch:                                         # sig‘magan o‘rinlar keyingi aylanishga
+                for s, fids in batch:
+                    self.in_test -= set(fids)
+            if not batches:
                 break
-            self.stats.total += len(batch)
-            await self._process(batch)
-            await self._report()
+            self.stats.total += sum(len(b) for b in batches)
+
+            async def run_one(b):
+                await self._process(b)
+                await self._report()
+            await asyncio.gather(*(run_one(b) for b in batches))
 
     async def run(self) -> dict:
         self.slots = flatten(self.spec, self.difficulty)

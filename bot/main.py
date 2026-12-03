@@ -101,6 +101,8 @@ def build_dispatcher(app: App, bot: Bot) -> Dispatcher:
 
     @dp.errors()
     async def on_error(ev: ErrorEvent):
+        if "message is not modified" in str(ev.exception) or "query is too old" in str(ev.exception):
+            return True                    # zararsiz Telegram ogohlantirishlari
         log.error("xato: %s", type(ev.exception).__name__, exc_info=ev.exception)
         upd = ev.update
         chat = None
