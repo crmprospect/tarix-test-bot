@@ -148,7 +148,8 @@ def _wait_for(e: Exception, attempt: int) -> float:
 def _is_fatal(e: Exception) -> bool:
     s = (type(e).__name__ + " " + str(e)).lower()
     return any(k in s for k in ("authentication", "permission", "invalid_api_key", "401", "403",
-                                "credit balance", "insufficient_quota", "notfound", "not_found"))
+                                "credit balance", "no credits", "credits remaining", "insufficient_quota",
+                                "billing", "notfound", "not_found"))
 
 
 def _human_error(e: Exception | None) -> str:
@@ -157,8 +158,9 @@ def _human_error(e: Exception | None) -> str:
     s = (type(e).__name__ + " " + str(e)).lower()
     if "authentication" in s or "401" in s or "invalid_api_key" in s:
         return "API kaliti noto‘g‘ri. Serverdagi .env faylida kalitni tekshiring."
-    if "credit balance" in s or "insufficient_quota" in s or "billing" in s:
-        return "API hisobida mablag‘ tugagan. Hisobni to‘ldiring."
+    if any(k in s for k in ("credit balance", "no credits", "credits remaining", "insufficient_quota", "billing")):
+        return ("AI hisobida mablag‘ tugagan (OpenAI: «no credits remaining»). platform.openai.com → Billing "
+                "bo‘limida hisobni to‘ldiring, keyin qayta urinib ko‘ring.")
     if "not_found" in s or "notfound" in s or "404" in s:
         return "Model nomi noto‘g‘ri (.env dagi GEN_MODEL / VERIFY_MODEL)."
     if "overloaded" in s or "529" in s or "rate" in s or "429" in s:

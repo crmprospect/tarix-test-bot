@@ -93,3 +93,13 @@ def test_mixed_copy(db, cfg, llm, textbook):
             o = json.loads(r["options_override"])
             orig = json.loads(a[r["id"]]["options_json"])
             assert o[r["answer_override"]] == orig[a[r["id"]]["answer"]]
+
+
+def test_no_credits_is_fatal_and_clear():
+    from llm.base import _is_fatal, _human_error
+
+    class RateLimitError(Exception):
+        pass
+    e = RateLimitError("Error code: 429 - You have no credits remaining. Add credits to continue.")
+    assert _is_fatal(e)
+    assert "mablag‘ tugagan" in _human_error(e)
